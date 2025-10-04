@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPP IZY — Dashboard Realtime Full</title>
+<style>
+  :root{--primary:#4f46e5;--danger:#ef4444;--ok:#16a34a;--muted:#666;}
+  body{font-family:Arial,sans-serif;margin:0;padding:12px;background:#f4f4f9;color:#111;min-height:100vh;}
+  h1,h2,h3{margin:8px 0;}
+  .app{max-width:980px;margin:6px auto;display:flex;flex-direction:column;gap:12px;}
+  form{background:#fff;padding:12px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.06);display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  label{font-size:13px;color:#333;margin-bottom:4px;display:block;}
+  input,select,button{padding:8px;border-radius:8px;border:1px solid #d1d5db;font-size:14px;}
+  input[type="date"]{padding:6px;}
+  button.primary{grid-column:span 2;background:var(--primary);color:#fff;border:none;padding:10px;border-radius:8px;font-weight:600;cursor:pointer;}
+  button.primary:hover{opacity:.95;}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .btn-red{background:var(--danger);color:#fff;border:none;padding:8px;border-radius:8px;cursor:pointer;}
+  .btn-green{background:#10b981;color:#fff;border:none;padding:8px;border-radius:8px;cursor:pointer;}
+  .btn-yellow{background:#f59e0b;color:#fff;border:none;padding:8px;border-radius:8px;cursor:pointer;}
+  .table-wrapper{background:#fff;padding:8px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,0.06);overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;min-width:900px;}
+  th,td{padding:8px;border-bottom:1px solid #f1f1f1;text-align:center;font-size:13px;white-space:nowrap;}
+  th{background:var(--primary);color:#fff;position:sticky;top:0;}
+  .status-lunas{color:var(--ok);font-weight:700;}
+  .status-belum{color:var(--danger);font-weight:700;}
+  .flow-bar-container{position:relative;background:#f3f4f6;height:22px;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:0 6px;}
+  .flow-bar{position:absolute;top:0;left:0;height:100%;border-radius:6px;transition:width 0.5s;z-index:1;opacity:0.18;}
+  .flow-bar-spp{background:var(--primary);}
+  .flow-bar-bayar{background:#34d399;}
+  .flow-bar-tunggakan{background:var(--danger);}
+  .flow-bar-kelebihan{background:#facc15;}
+  .flow-text{position:relative;z-index:2;font-size:12px;line-height:22px;display:inline-block;padding:0 6px;background:rgba(255,255,255,0.78);border-radius:4px;color:#111;font-weight:600;white-space:nowrap;}
+  .action{padding:6px;border-radius:8px;border:none;cursor:pointer;font-size:13px;}
+  .edit{background:#0ea5e9;color:#fff;}
+  .del{background:var(--danger);color:#fff;}
+  .small{font-size:12px;color:var(--muted);margin-top:6px;}
+  #loginCard{max-width:350px;margin:100px auto;background:#fff;padding:20px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.3);}
+  #loginCard input{margin-bottom:10px;}
+  #logoutBtn{position:fixed;right:12px;top:12px;background:#111;color:#fff;padding:8px;border-radius:8px;cursor:pointer;z-index:1000;display:none;}
+  @media(max-width:720px){ form{grid-template-columns:1fr;} table{min-width:720px;} }
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="loginScreen">
+  <div id="loginCard">
+    <h2>Login SPP Dashboard</h2>
+    <input type="email" id="loginEmail" placeholder="Email" />
+    <input type="password" id="loginPass" placeholder="Password" />
+    <button id="loginBtn" class="primary">Login</button>
+    <div id="loginErr" class="small" style="color:red"></div>
+  </div>
+</div>
+
+<button id="logoutBtn">Logout 🔒</button>
+
+<div class="app" id="appRoot" style="display:none">
+  <h1>SPP IZY — Dashboard Realtime</h1>
+
+  <form id="form">
+    <div><label for="tanggal">Tanggal</label><input id="tanggal" type="date"/></div>
+    <div><label for="nama">Nama</label><input id="nama" type="text" list="namaList" autocomplete="off"/><datalist id="namaList"></datalist></div>
+    <div><label for="kelas">Kelas</label><select id="kelas"><option value="">Pilih</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
+    <div><label for="bulan">Bulan Bayar</label><select id="bulan"><option value="">Pilih</option><option>JANUARI</option><option>FEBRUARI</option><option>MARET</option><option>APRIL</option><option>MEI</option><option>JUNI</option><option>JULI</option><option>AGUSTUS</option><option>SEPTEMBER</option><option>OKTOBER</option><option>NOVEMBER</option><option>DESEMBER</option></select></div>
+    <div><label for="spp">SPP (Rp)</label><input id="spp" type="text" value="Rp 0"/></div>
+    <div><label for="bayar">Bayar (Rp)</label><input id="bayar" type="text" value="Rp 0"/></div>
+    <button class="primary" type="submit">Simpan</button>
+    <div class="small">Data tersimpan di Firestore dan tersinkron otomatis ke semua perangkat.</div>
+  </form>
+
+  <div class="controls">
+    <input id="filterNama" placeholder="Filter nama..." />
+    <select id="filterKelas"><option value="">Filter Kelas</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select>
+    <select id="filterBulan"><option value="">Filter Bulan</option><option>JANUARI</option><option>FEBRUARI</option><option>MARET</option><option>APRIL</option><option>MEI</option><option>JUNI</option><option>JULI</option><option>AGUSTUS</option><option>SEPTEMBER</option><option>OKTOBER</option><option>NOVEMBER</option><option>DESEMBER</option></select>
+    <select id="filterStatus"><option value="">Filter Status</option><option value="LUNAS">LUNAS</option><option value="BELUM LUNAS">BELUM LUNAS</option></select>
+    <button class="btn-red" id="btnReset">Reset Semua</button>
+    <button class="btn-green" onclick="exportCSV()">Export CSV</button>
+    <button class="btn-green" onclick="exportExcel()">Export Excel</button>
+    <button class="btn-green" onclick="exportPDF()">Export PDF</button>
+    <button class="btn-yellow" onclick="document.getElementById('importFile').click()">Import</button>
+    <input id="importFile" type="file" accept=".csv,.xlsx,.xls" style="display:none"/>
+  </div>
+
+  <div class="table-wrapper">
+    <table id="txTable">
+      <thead><tr><th>Tanggal</th><th>Nama</th><th>Kelas</th><th>Bulan</th><th>SPP</th><th>Bayar</th><th>Tunggakan</th><th>Status</th><th>Kelebihan</th><th>Aksi</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h3>Rekap</h3>
+  <div id="rekapSiswa" class="small"></div>
+  <div id="rekapKelas" class="small"></div>
+  <div id="rekapBulan" class="small"></div>
+  <div id="rekapStatus" class="small"></div>
+  <div id="rekapGlobal" class="small"></div>
+
+  <div class="flow-bar-container">
+    <div class="flow-bar flow-bar-spp"></div>
+    <div class="flow-bar flow-bar-bayar"></div>
+    <div class="flow-bar flow-bar-tunggakan"></div>
+    <div class="flow-bar flow-bar-kelebihan"></div>
+    <span class="flow-text">Flow SPP / Bayar / Tunggakan / Kelebihan</span>
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.15.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.15.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.15.0/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAahd1xeCEmX0JUmLLzzZb9yDLXlz-KZ18",
+  authDomain: "spp-izy-b1911.firebaseapp.com",
+  projectId: "spp-izy-b1911",
+  storageBucket: "spp-izy-b1911.firebasestorage.app",
+  messagingSenderId: "533143603549",
+  appId: "1:533143603549:web:5396d4b9603b95907740b4"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const loginScreen = document.getElementById('loginScreen');
+const appRoot = document.getElementById('appRoot');
+const logoutBtn = document.getElementById('logoutBtn');
+
+auth.onAuthStateChanged(user=>{
+  if(user){
+    loginScreen.style.display='none';
+    appRoot.style.display='block';
+    logoutBtn.style.display='block';
+    loadTransactions();
+  } else {
+    loginScreen.style.display='block';
+    appRoot.style.display='none';
+    logoutBtn.style.display='none';
+  }
+});
+
+// Login
+document.getElementById('loginBtn').onclick=()=>{
+  const email=document.getElementById('loginEmail').value;
+  const pass=document.getElementById('loginPass').value;
+  document.getElementById('loginErr').innerText='';
+  auth.signInWithEmailAndPassword(email,pass)
+  .catch(e=>document.getElementById('loginErr').innerText=e.message);
+}
+
+// Logout
+logoutBtn.onclick=()=>auth.signOut();
+
+// Helper Rupiah
+function formatRupiah(num){
+  if(isNaN(num)) num=0;
+  return 'Rp '+num.toString().replace(/\B(?=(\d{3})+(?!\d))/g,".");
+}
+
+// Input Rupiah masking
+function maskRupiah(input){
+  input.addEventListener('input',e=>{
+    let val = e.target.value.replace(/[^\d]/g,'');
+    e.target.dataset.value = val;
+    e.target.value = formatRupiah(Number(val));
+  });
+}
+
+maskRupiah(document.getElementById('spp'));
+maskRupiah(document.getElementById('bayar'));
+
+// Simpan data
+document.getElementById('form').onsubmit=async(e)=>{
+  e.preventDefault();
+  const tgl=document.getElementById('tanggal').value;
+  const nama=document.getElementById('nama').value;
+  const kelas=document.getElementById('kelas').value;
+  const bulan=document.getElementById('bulan').value;
+  const spp=Number(document.getElementById('spp').dataset.value || 0);
+  const bayar=Number(document.getElementById('bayar').dataset.value || 0);
+  if(!tgl||!nama||!kelas||!bulan){alert('Lengkapi data!'); return;}
+  const status=bayar>=spp?'LUNAS':'BELUM LUNAS';
+  const docRef = await db.collection('transaksiSPP').add({
+    tanggalBayar:tgl,
+    nama:nama,
+    kelas:kelas,
+    bulanBayar:bulan,
+    sppPerbulan:spp,
+    jumlahBayar:bayar,
+    status:status
+  });
+  e.target.reset();
+  document.getElementById('spp').value='Rp 0'; document.getElementById('spp').dataset.value=0;
+  document.getElementById('bayar').value='Rp 0'; document.getElementById('bayar').dataset.value=0;
+};
+
+// Load transaksi & rekap
+function loadTransactions(){
+  const txTable=document.getElementById('txTable').querySelector('tbody');
+  db.collection('transaksiSPP').orderBy('tanggalBayar','desc').onSnapshot(snap=>{
+    txTable.innerHTML='';
+    let totalSpp=0,totalBayar=0,totalTunggakan=0,totalKelebihan=0;
+    snap.forEach(doc=>{
+      const d=doc.data();
+      const tunggakan=Math.max(d.sppPerbulan-d.jumlahBayar,0);
+      const kelebihan=Math.max(d.jumlahBayar-d.sppPerbulan,0);
+      totalSpp+=d.sppPerbulan;
+      totalBayar+=d.jumlahBayar;
+      totalTunggakan+=tunggakan;
+      totalKelebihan+=kelebihan;
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${d.tanggalBayar}</td><td>${d.nama}</td><td>${d.kelas}</td>
+        <td>${d.bulanBayar}</td><td>${formatRupiah(d.sppPerbulan)}</td>
+        <td>${formatRupiah(d.jumlahBayar)}</td>
+        <td>${formatRupiah(tunggakan)}</td>
+        <td class="${d.status=='LUNAS'?'status-lunas':'status-belum'}">${d.status}</td>
+        <td>${formatRupiah(kelebihan)}</td>
+        <td>
+          <button class="action edit" onclick="editTx('${doc.id}')">✏️</button>
+          <button class="action del" onclick="delTx('${doc.id}')">🗑️</button>
+        </td>`;
+      txTable.appendChild(tr);
+    });
+    // Flow bar update
+    const total=totalSpp>0?totalSpp:1;
+    document.querySelector('.flow-bar-spp').style.width=(totalSpp/total*100)+'%';
+    document.querySelector('.flow-bar-bayar').style.width=(totalBayar/total*100)+'%';
+    document.querySelector('.flow-bar-tunggakan').style.width=(totalTunggakan/total*100)+'%';
+    document.querySelector('.flow-bar-kelebihan').style.width=(totalKelebihan/total*100)+'%';
+
+    // Rekap global
+    document.getElementById('rekapGlobal').innerText=`Total SPP: ${formatRupiah(totalSpp)}, Total Bayar: ${formatRupiah(totalBayar)}, Tunggakan: ${formatRupiah(totalTunggakan)}, Kelebihan: ${formatRupiah(totalKelebihan)}`;
+  });
+}
+
+// Edit & Delete
+window.editTx=id=>{
+  db.collection('transaksiSPP').doc(id).get().then(doc=>{
+    const d=doc.data();
+    document.getElementById('tanggal').value=d.tanggalBayar;
+    document.getElementById('nama').value=d.nama;
+    document.getElementById('kelas').value=d.kelas;
+    document.getElementById('bulan').value=d.bulanBayar;
+    document.getElementById('spp').value=formatRupiah(d.sppPerbulan); document.getElementById('spp').dataset.value=d.sppPerbulan;
+    document.getElementById('bayar').value=formatRupiah(d.jumlahBayar); document.getElementById('bayar').dataset.value=d.jumlahBayar;
+
+    document.getElementById('form').onsubmit=async(e)=>{
+      e.preventDefault();
+      const spp=Number(document.getElementById('spp').dataset.value || 0);
+      const bayar=Number(document.getElementById('bayar').dataset.value || 0);
+      const status=bayar>=spp?'LUNAS':'BELUM LUNAS';
+      await db.collection('transaksiSPP').doc(id).update({
+        tanggalBayar:document.getElementById('tanggal').value,
+        nama:document.getElementById('nama').value,
+        kelas:document.getElementById('kelas').value,
+        bulanBayar:document.getElementById('bulan').value,
+        sppPerbulan:spp,
+        jumlahBayar:bayar,
+        status:status
+      });
+      e.target.reset();
+      document.getElementById('spp').value='Rp 0'; document.getElementById('spp').dataset.value=0;
+      document.getElementById('bayar').value='Rp 0'; document.getElementById('bayar').dataset.value=0;
+      // reset form submit handler
+      document.getElementById('form').onsubmit=async(e)=>{e.preventDefault(); /* simpan baru */};
+    }
+  });
+}
+
+window.delTx=id=>{
+  if(confirm('Hapus transaksi ini?')) db.collection('transaksiSPP').doc(id).delete();
+}
+
+// Reset all
+document.getElementById('btnReset').onclick=()=>{
+  if(confirm('Hapus semua transaksi?')){
+    db.collection('transaksiSPP').get().then(snap=>{
+      snap.forEach(doc=>db.collection('transaksiSPP').doc(doc.id).delete());
+    });
+  }
+}
+
+// Export / Import (CSV, Excel, PDF) bisa ditambahkan menggunakan SheetJS / jsPDF
+</script>
+</body>
+</html>
